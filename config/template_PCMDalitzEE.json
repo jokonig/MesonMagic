@@ -1,0 +1,134 @@
+// Analysis configuration for PCM-Dalitz (gamma + e+e-) pi0 / eta. Comments (//) are allowed.
+// Fit and integration settings are copied from PCM-PCM and still need to be tuned for the Dalitz peak shape.
+{
+  "name": "pp136_PCMDalitzEE_default",
+  "collisionSystem": "pp, #sqrt{#it{s}} = 13.6 TeV",
+  "pairType": "PCMDalitzEE",
+  "pairLabel": "ee#gamma",
+  "outputDir": "output/pp136_PCMDalitzEE_default",
+
+  // meson ratios computed by the "ratio" step (macros/MesonRatio.cxx): [numerator, denominator].
+  // The denominator is taken from an entry inheriting from it with the numerator's pT bins (e.g. Pi0EtaBinning),
+  // otherwise merged into the numerator bins. Example for the eta': ["EtaPrime", "Eta"] together with
+  //   "EtaEtaPrimeBinning": {"inherit": "Eta", "ptBins": [<EtaPrime bins>]}
+  "ratios": [["Eta", "Pi0"]],
+
+  "input": {
+    "data": "input/AnalysisResults_data.root",
+    "mc": "input/AnalysisResults_mc.root",          // contains the data task run on MC AND the MC task
+    "taskData": "pi0eta-to-gammagamma-pcmdalitzee",       // Hyperloop subwagons carry a suffix, e.g. "pi0eta-to-gammagamma-pcmdalitzee_id12345"
+    "taskDataInMC": "pi0eta-to-gammagamma-pcmdalitzee",
+    "taskMC": "pi0eta-to-gammagamma-mc-pcmdalitzee",
+    "taskEventNorm": "event-normalization-task",
+    "histSame": "Pair/same/hs",
+    "histMixed": "Pair/mix/hs",                      // e.g. "Pair/rotation/hs" for the rotation background
+    "sparseMassAxis": 0,
+    "sparsePtAxis": 1
+  },
+
+  "eventNormalization": {
+    "source": "eventNormTask",                       // "eventNormTask" (recommended) or "pairTask"
+    "histEventNormTask": "EventNormalization/hEventCounter",
+    "labelEventNormTask": "Good Sel8",               // CHECK: bin label of hEventCounter that corresponds to the accepted events
+    "histPairTask": "Event/after/hCollisionCounter",
+    "labelPairTask": "accepted"
+  },
+
+  "correction": {
+    "rapidityMax": 0.9,                              // must match maxY_rec / maxY_gen of the task
+    "applyBranchingRatio": false,                    // Generated/<meson>/hPt counts all decays -> BR is already in the efficiency
+    "primaryComponents": ["hs_Primary"],
+    "secondaryComponents": ["hs_FromWD", "hs_FromHS"],
+    "ptCenter": "meanFromGen",                       // pT used for 1/pT: "meanFromGen" or "binCenter"
+    "applySignalLoss": false,
+    "signalLossFile": "",
+    "signalLossNum": "",                             // mesons in selected events (path in signalLossFile)
+    "signalLossDen": "",                             // mesons in all events
+    "eventNormFactor": 1.0                           // e.g. accepted -> INEL>0 normalisation factor
+  },
+
+  "mesons": {
+    "Pi0": {
+      "latex": "#pi^{0}",
+      "trueFolder": "Pi0",
+      "pdgMass": 0.1349768,
+      "branchingRatio": 0.01174,
+      "massRange": [0.0, 0.35],
+      // analysis pT bins: edges must coincide with the task binning
+      // (0.1 GeV/c steps up to 5, 0.5 up to 10, 1 up to 20 GeV/c)
+      "ptBins": [0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0],
+      "massRebin": 1,                                // one value, or one value per pT bin
+      "fit": {
+        "function": "GausExpPol1",                   // GausExpPol1, GausExpPol2, GausExp, GausPol1, GausPol2, Gaus
+        "variations": ["GausExpPol2"],               // additional fit functions (systematic variations)
+        "range": [0.07, 0.25],
+        "massSearch": 0.015,                         // peak position within PDG mass +- massSearch
+        "sigma": [0.004, 0.001, 0.015],              // [start, min, max]
+        "lambda": [0.012, 0.004, 0.03]               // [start, min, max]
+      },
+      "background": {
+        "method": "sideband",                        // "sideband" or "template" (MC true template + scaled mixed event)
+        "templateFit": "FitBackTimesLinear",
+        "defaultNormRegion": "right",
+        // scaling of the mixed event: "const" (integral ratio) or "pol1", "pol2", "pol3" (fit of same/mixed in the
+        // region's intervals). Default for all regions; a region can set its own:
+        //   "name": {"intervals": [[lo, hi], ...], "scaling": "pol1"}
+        // mass-dependent scalings should use intervals on both sides of the peak
+        "scaling": "const",
+        "normRegions": {
+          "right": [[0.19, 0.30]],
+          "rightWide": [[0.17, 0.35]],
+          "both": [[0.05, 0.08], [0.19, 0.30]],
+          "bothPol1": {"intervals": [[0.05, 0.08], [0.19, 0.30]], "scaling": "pol1"}
+        }
+      },
+      // integration windows around the fitted mass: [M + low, M + high] (GeV/c^2, or in sigma with "inSigma": true)
+      // the first one is the default
+      "integration": [
+        {"name": "normal", "range": [-0.035, 0.010]},
+        {"name": "wide",   "range": [-0.055, 0.025]},
+        {"name": "narrow", "range": [-0.015, 0.005]}
+      ]
+    },
+
+    "Eta": {
+      "latex": "#eta",
+      "trueFolder": "Eta",
+      "pdgMass": 0.547862,
+      "branchingRatio": 0.0069,
+      "massRange": [0.3, 0.8],
+      "ptBins": [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 12.0],
+      "massRebin": 4,
+      "fit": {
+        "function": "GausExpPol1",
+        "variations": ["GausExpPol2"],
+        "range": [0.40, 0.70],
+        "massSearch": 0.03,
+        "sigma": [0.008, 0.003, 0.03],
+        "lambda": [0.02, 0.005, 0.05]
+      },
+      "background": {
+        "method": "sideband",
+        "templateFit": "FitBackTimesLinear",
+        "defaultNormRegion": "bothPol1",
+        "normRegions": {
+          "right": [[0.62, 0.78]],
+          "both": [[0.35, 0.45], [0.62, 0.78]],
+          "bothPol1": {"intervals": [[0.35, 0.45], [0.62, 0.78]], "scaling": "pol1"}
+        }
+      },
+      "integration": [
+        {"name": "normal", "range": [-0.048, 0.022]},
+        {"name": "wide",   "range": [-0.068, 0.032]},
+        {"name": "narrow", "range": [-0.033, 0.012]}
+      ]
+    },
+
+    // pi0 in the eta binning, needed for the eta/pi0 ratio (macros/EtaToPi0Ratio.cxx).
+    // "inherit" takes all settings of "Pi0"; only the keys given here are changed.
+    "Pi0EtaBinning": {
+      "inherit": "Pi0",
+      "ptBins": [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 12.0]
+    }
+  }
+}
